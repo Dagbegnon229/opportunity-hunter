@@ -1,6 +1,6 @@
 # CLAUDE.md: instructions for Claude Code
 
-This repository is **Opportunity Hunter**: an n8n workflow + an optional Playwright robot that find scholarships, fellowships and tech jobs, write cover letters with the **Claude API**, review them with a second Claude call, and email a digest. You (Claude Code) are expected to **deploy it for the user end to end** when asked.
+This repository is **Opportunity Hunter**: an n8n workflow (which also runs **without n8n**, locally, through `local/run.mjs`) + an optional Playwright robot that find scholarships, fellowships and tech jobs, write cover letters with the **Claude API**, review them with a second Claude call, and email a digest. You (Claude Code) are expected to **deploy it for the user end to end** when asked.
 
 Always answer the user in **their language** (many users write in French).
 
@@ -12,6 +12,7 @@ Always answer the user in **their language** (many users write in French).
 | `setup/deploy.py` | one-command deploy through the n8n public API (credentials, config, create/update, activate, `--run`) |
 | `.env.example` → `.env` | n8n URL + API key, Claude API key, SMTP (secrets, git-ignored) |
 | `config.example.json` → `config.local.json` | the user's profile, CV links, emails, options (personal data, git-ignored) |
+| `local/run.mjs` | **local mode without n8n**: executes the same workflow JSON on the user's computer (Node 20+) |
 | `robot/` | optional form-filling robot (Docker, Node 22, Playwright, `@anthropic-ai/sdk`) |
 | `robot/llm.js` | shared Claude/DeepSeek request + response helpers (used by n8n nodes and the robot) |
 | `robot/traps.js` | shared list of anti-AI traps and prompt-injection patterns |
@@ -19,10 +20,10 @@ Always answer the user in **their language** (many users write in French).
 
 ## Deployment procedure (follow in order)
 
-1. **Check prerequisites.**
-   - `python --version` (3.9+).
-   - The user needs an **n8n** instance reachable over HTTPS. If they have none, offer the two options and let them choose:
-     - n8n Cloud (https://n8n.io), the simplest; the robot is then not available;
+1. **Check prerequisites.** First ask how the user wants to run it, if they did not say:
+   - **locally on their computer, without n8n** (simplest; searches run while the PC is on): follow "Local mode" below instead of steps 4–5;
+   - **on n8n** (always on): `python --version` (3.9+) and an **n8n** instance. If they have none, offer:
+     - n8n Cloud (https://n8n.io), simple; the robot is then not available;
      - self-hosted with Docker on a VPS: `docker volume create n8n_data && docker run -d --name n8n --restart unless-stopped -p 5678:5678 -e N8N_HOST=<domain> -e WEBHOOK_URL=https://<domain>/ -v n8n_data:/home/node/.n8n docker.n8n.io/n8nio/n8n`, behind a reverse proxy with HTTPS (Caddy or Traefik). Don't expose it without HTTPS.
 2. **Collect what you need from the user.** Ask in one message, not one item at a time:
    - n8n URL, and an n8n API key (n8n → Settings → n8n API → Create an API key);
@@ -49,9 +50,31 @@ Always answer the user in **their language** (many users write in French).
    - `Email · rapport` error: SMTP settings or Gmail App Password.
 6. **Safe defaults.** The deployment starts in **report-only mode**: `auto_apply.enabled=false`, `robot.enabled=false`. Turn on automatic sending **only when the user explicitly asks**, after they have read a few digests. Then set `"auto_apply": {"enabled": true}` in `config.local.json` and redeploy.
 
+## Local mode (no n8n)
+
+`local/run.mjs` reads `workflow/chasseur-opportunites.json` and runs its nodes itself (the Code nodes, RSS, HTTP, IF, merge, email). Never fork the logic into it: change the workflow, and both modes follow.
+
+1. `node --version` (20+). Then `cd local && npm install`.
+2. `.env`: only `ANTHROPIC_API_KEY` is required. SMTP is optional: without it, digests go to `data/reports/` (HTML) and `data/outbox/` (.eml), and email applications are **refused** (never marked as sent). `N8N_*` are not used.
+3. `config.local.json`: same as the n8n mode (step 3 below). `cv_url_en` / `cv_url_fr` may be local paths (e.g. `cv/CV_EN.pdf`). `n8n_base_url` and `approval_secret` are set automatically.
+4. Run:
+   ```bash
+   node local/run.mjs            # one search, then exit; prints the path of the digest
+   node local/run.mjs --serve    # every 12 h + "Apply" buttons on http://localhost:5678 (127.0.0.1 only)
+   node local/run.mjs --apply 12 # apply by email to opportunity #12 (needs SMTP)
+   ```
+5. Open the digest from `data/reports/` for the user. Memory is in `data/memory.json` (git-ignored); deleting it resets the "already seen" list.
+6. To keep it running, suggest a scheduled task (Windows Task Scheduler, cron, launchd) that runs `node local/run.mjs`, or leave `--serve` open.
+
+Robot in local mode (no Docker): `cd robot && npm install && npx playwright install chromium`, CV in `robot/cv/CV_EN.pdf`, then `"robot": {"enabled": true, "dry_run": true}`. `run.mjs` starts it on 127.0.0.1:3000 when needed (or set `ROBOT_URL` in `.env` to use one already running).
+
+Errors: a failed Claude call shows in the terminal and in the digest as an analysis error. 401 = wrong key; 400 = read the message (often a model id).
+
 ## Optional: the form-filling robot (self-hosted n8n with Docker only)
 
-On the server that runs n8n:
+For the local mode, see "Local mode" above.
+
+On a server that runs n8n:
 ```bash
 git clone <this repo> && cd opportunity-hunter/robot
 cp /path/to/CV_EN.pdf cv/CV_EN.pdf            # required (CV_FR.pdf optional)
@@ -90,8 +113,9 @@ The robot is never exposed to the internet: only n8n reaches it, at `http://robo
 | User says | Do |
 |---|---|
 | "Deploy it" / "installe-le" | the full procedure above |
+| "Run it locally" / "en local sur mon PC" / "sans n8n" | the "Local mode" section: `cd local && npm install`, `.env` with the Claude key, `config.local.json`, then `node local/run.mjs` |
 | "Update my profile" | edit `config.local.json`, show the diff, then `python setup/deploy.py` |
-| "Run a search now" | `python setup/deploy.py --run`, or open `<N8N_URL>/webhook/chasseur-lancer` |
+| "Run a search now" | local mode: `node local/run.mjs`; n8n: `python setup/deploy.py --run` |
 | "Apply automatically by email" | confirm with the user, set `auto_apply.enabled=true`, redeploy |
 | "Install the robot" | the robot section; always start with `dry_run: true` |
 | "Use a cheaper model" | `ai.model` to `claude-haiku-5-5` (explain the trade-off), redeploy |

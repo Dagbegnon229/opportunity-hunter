@@ -4,6 +4,7 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { chromium } from 'playwright';
 import Anthropic from '@anthropic-ai/sdk';
 
@@ -15,8 +16,8 @@ const { isClaude, llmRequest, llmText, ANTHROPIC_FALLBACK_BETA } = new Function(
   fs.readFileSync(new URL('./llm.js', import.meta.url), 'utf8') + '\nreturn { isClaude, llmRequest, llmText, ANTHROPIC_FALLBACK_BETA };')();
 
 const PORT = 3000;
-const CV_DIR = '/data/cv';
-const TMP = '/tmp/robot';
+const CV_DIR = process.env.CV_DIR || '/data/cv';   // Docker : /data/cv ; mode local : robot/cv
+const TMP = path.join(os.tmpdir(), 'robot');
 fs.mkdirSync(TMP, { recursive: true });
 
 let browser;
@@ -542,4 +543,4 @@ http.createServer(async (req, res) => {
   const out = await job;
   log(body.opp.id, '=>', out.status, out.reason || '');
   send(200, out);
-}).listen(PORT, () => log('robot prêt sur le port', PORT));
+}).listen(PORT, process.env.HOST || '0.0.0.0', () => log('robot prêt sur le port', PORT));   // mode local : HOST=127.0.0.1

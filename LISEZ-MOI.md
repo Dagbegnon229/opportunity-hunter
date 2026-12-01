@@ -33,6 +33,32 @@ Ensuite, tu peux lui demander par exemple :
 - « Active les candidatures automatiques par email. »
 - « Installe le robot sur mon serveur en mode test. »
 
+## 💻 En local, sur ton ordinateur, sans n8n
+
+Pas besoin de n8n, ni de serveur, ni de nom de domaine. `local/run.mjs` fait tourner exactement le même workflow sur ton PC : mêmes sources, mêmes filtres, mêmes consignes à Claude, mêmes contrôles de sécurité.
+
+Il te faut [Node.js 20 ou plus récent](https://nodejs.org) et une clé API Claude.
+
+```bash
+cd local && npm install && cd ..
+cp .env.example .env                       # mets ANTHROPIC_API_KEY (le SMTP est facultatif)
+cp config.example.json config.local.json   # ton profil (que des faits vrais)
+node local/run.mjs                         # une recherche maintenant
+```
+
+| Commande | Ce qu'elle fait |
+|---|---|
+| `node local/run.mjs` | une recherche, puis s'arrête ; le récapitulatif est dans `data/reports/` (ouvre-le dans ton navigateur) |
+| `node local/run.mjs --serve` | reste allumé : une recherche toutes les 12 h, et les boutons « Postuler » marchent sur http://localhost:5678 |
+| `node local/run.mjs --apply 12` | postule par email à l'opportunité n° 12, avec les mêmes contrôles que le bouton |
+
+À savoir :
+- **Sans SMTP**, rien ne sort de ton PC : le récapitulatif est gardé dans `data/reports/`, et une copie de l'email dans `data/outbox/`. Pour postuler par email, il faut le SMTP ; sans lui, la candidature est refusée, jamais marquée comme envoyée.
+- Dans `config.local.json`, `cv_url_en` peut être un fichier sur ton PC, par exemple `"cv/CV_EN.pdf"`.
+- La mémoire (offres déjà vues, lettres) est dans `data/memory.json`, jamais envoyé sur GitHub.
+- **Le robot marche aussi en local, sans Docker.** Une seule fois : `cd robot && npm install && npx playwright install chromium`. Mets ton CV dans `robot/cv/CV_EN.pdf`, puis `"robot": {"enabled": true, "dry_run": true}`. `run.mjs` le démarre tout seul.
+- Ou demande simplement à Claude Code : « Fais-le tourner en local sur mon PC, sans n8n, en suivant CLAUDE.md. »
+
 ## Sans Claude Code : en une commande
 
 ```bash
@@ -54,13 +80,14 @@ Tu préfères tout faire à la main dans n8n ? Suis les étapes ci-dessous.
 |---|---|
 | `workflow/chasseur-opportunites.json` | le workflow à importer dans n8n |
 | `setup/deploy.py` | le déploiement en une commande |
+| `local/run.mjs` | le même workflow, sur ton ordinateur, sans n8n |
 | `CLAUDE.md` | le mode d'emploi pour Claude Code |
 | `robot/` | le robot navigateur (facultatif, Docker) |
 | `LISEZ-MOI.md` | ce guide |
 
 ## Ce qu'il te faut
 
-- **n8n** : auto-hébergé ou n8n Cloud. Le robot (facultatif) demande un n8n auto-hébergé avec Docker.
+- **n8n** : en local sur ton PC (voir plus haut), sur un serveur, ou n8n Cloud. Le robot (facultatif) demande Docker.
 - Une **clé API Claude** : https://platform.claude.com/settings/keys (elle commence par `sk-ant-`).
   Avec le modèle par défaut (`claude-opus-5-5`), compte quelques dollars par jour. Avec `claude-haiku-5-5`, quelques centimes.
 - Un **compte email SMTP** pour envoyer les rapports et les candidatures. Gmail convient (voir l'étape 2).

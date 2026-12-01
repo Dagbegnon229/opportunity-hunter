@@ -1,0 +1,17 @@
+{
+  "name": "opportunity-hunter-local",
+  "private": true,
+  "type": "module",
+  "description": "Run Opportunity Hunter on your own computer, without n8n",
+  "license": "MIT",
+  "engines": { "node": ">=20" },
+  "scripts": {
+    "search": "node run.mjs",
+    "serve": "node run.mjs --serve"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.15.0",
+    "nodemailer": "^10.6.2",
+    "rss-parser": "^3.13.0"
+  }
+}

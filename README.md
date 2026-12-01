@@ -10,7 +10,7 @@ Built in Benin, for people who don't have the time, the network or the English l
 
 ## What it does
 
-Every 12 hours (or on demand):
+Every 12 hours (or on demand), on n8n or [directly on your computer](#-run-it-locally-without-n8n):
 
 1. **Collects** opportunities from public feeds:
    - scholarships and programs: Opportunity Desk, Opportunities For Africans, Scholars4Dev, Opportunities Circle, Scholarships Corner;
@@ -63,6 +63,32 @@ Claude Code then:
 | Spend less | `Switch the analysis to claude-haiku-5-5 and keep Opus for the reviewer.` |
 | Update to the latest version | `Pull the latest version and redeploy without losing the workflow's memory.` |
 
+## 💻 Run it locally, without n8n
+
+You don't need n8n, a server or a domain. `local/run.mjs` runs the very same workflow on your computer: same sources, same filters, same Claude prompts, same safety checks.
+
+Requirements: [Node.js 20+](https://nodejs.org) and a Claude API key.
+
+```bash
+cd local && npm install && cd ..
+cp .env.example .env                       # put ANTHROPIC_API_KEY in it (SMTP is optional)
+cp config.example.json config.local.json   # your profile (true facts only)
+node local/run.mjs                         # one search now
+```
+
+| Command | What it does |
+|---|---|
+| `node local/run.mjs` | one search, then exits; the digest is saved in `data/reports/` (open it in your browser) |
+| `node local/run.mjs --serve` | stays on: a search every 12 hours, and the digest's "Apply" buttons work at http://localhost:5678 |
+| `node local/run.mjs --apply 12` | applies by email to opportunity #12, with the same checks as the button |
+
+Good to know:
+- **Without SMTP settings**, nothing leaves your computer: the digest is kept in `data/reports/` and a copy of the email in `data/outbox/`. Applying by email does need SMTP; without it, the application is refused, never marked as sent.
+- In `config.local.json`, `cv_url_en` can be a local file, such as `"cv/CV_EN.pdf"`.
+- The memory (offers already seen, letters) is in `data/memory.json`, which is git-ignored.
+- **The robot also runs locally, without Docker.** Run `cd robot && npm install && npx playwright install chromium` once, put your CV in `robot/cv/CV_EN.pdf`, and set `"robot": {"enabled": true, "dry_run": true}`. `run.mjs` then starts it by itself.
+- Or simply ask Claude Code: `Run it locally on my computer, without n8n, following CLAUDE.md.`
+
 ## Deploy by hand (one command)
 
 Requirements:
@@ -97,6 +123,7 @@ Prefer clicking through n8n? Import `workflow/chasseur-opportunites.json` and fo
 |---|---|
 | `workflow/chasseur-opportunites.json` | the n8n workflow |
 | `setup/deploy.py` | one-command deploy through the n8n API (no dependency) |
+| `local/run.mjs` | runs the same workflow on your computer, without n8n |
 | `CLAUDE.md` | operating manual for Claude Code |
 | `robot/server.js` | the form-filling robot (Node.js + Playwright + `@anthropic-ai/sdk`), only reachable from n8n's Docker network |
 | `robot/llm.js` | shared Claude request and response helpers, used by the workflow and the robot |
