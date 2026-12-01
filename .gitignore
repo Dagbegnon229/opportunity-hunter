@@ -4,3 +4,6 @@
 robot/cv/*.pdf
 *.pdf
 node_modules/
+config.local.json
+.deploy-state.json
+__pycache__/

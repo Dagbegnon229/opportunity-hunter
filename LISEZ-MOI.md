@@ -1,10 +1,50 @@
 # 🌍 Chasseur d'opportunités : guide d'installation
 
-Cet agent n8n cherche pour toi des **bourses d'études, fellowships, programmes et emplois tech**. Il les analyse avec l'IA **DeepSeek** (Gemini en secours) selon **ton** profil et rédige une lettre de motivation pour chaque offre intéressante. Tu reçois ensuite un **récapitulatif par email**, avec un bouton « Postuler » sur les offres qui se postulent par email.
+Cet agent n8n cherche pour toi des **bourses d'études, fellowships, programmes et emplois tech**. Il les analyse avec **Claude** (l'IA d'Anthropic) selon **ton** profil et rédige une lettre de motivation pour chaque offre intéressante. Une seconde IA relit chaque lettre avant tout envoi. Tu reçois ensuite un **récapitulatif par email**, avec un bouton « Postuler » sur les offres qui se postulent par email.
 
 Il peut aussi **postuler à ta place** de deux façons, que tu actives quand tu veux :
 - **par email** : il envoie ton CV et ta lettre ;
 - **par formulaire en ligne** : un robot navigateur facultatif, à installer avec Docker, s'en charge.
+
+---
+
+## 🚀 Le plus simple : laisser Claude Code tout installer
+
+Le dossier contient un fichier `CLAUDE.md` qui explique à [Claude Code](https://claude.com/claude-code) comment tout déployer.
+
+1. Récupère le code et lance Claude Code dedans :
+   ```bash
+   git clone https://github.com/Dagbegnon229/opportunity-hunter.git
+   cd opportunity-hunter
+   claude
+   ```
+2. Mets ton CV en PDF dans le dossier, puis colle ce message :
+   ```text
+   Installe le Chasseur d'opportunités pour moi en suivant CLAUDE.md.
+   Mon CV est ./mon-cv.pdf. Je cherche des bourses de master entièrement financées
+   et des emplois de développeur junior en télétravail. Prépare mon profil à partir
+   du CV, montre-le-moi avant de déployer, et reste en mode rapport seulement pour l'instant.
+   ```
+3. Claude Code te demande l'adresse de ton n8n, ta clé API Claude et tes réglages SMTP. Tu colles toi-même les clés dans le fichier `.env`. Il prépare ton profil, te le fait valider, puis lance le déploiement.
+
+Ensuite, tu peux lui demander par exemple :
+- « Lance une recherche maintenant. »
+- « Mets à jour mon profil : j'ai eu ma licence en juin 2026. Redéploie. »
+- « Active les candidatures automatiques par email. »
+- « Installe le robot sur mon serveur en mode test. »
+
+## Sans Claude Code : en une commande
+
+```bash
+cp .env.example .env                       # adresse + clé API de ton n8n, clé API Claude, SMTP
+cp config.example.json config.local.json   # ton profil (des faits vrais uniquement), liens du CV, emails
+python setup/deploy.py --check             # vérifie les deux fichiers sans rien modifier
+python setup/deploy.py --run               # crée les identifiants et le workflow, l'active, lance une recherche
+```
+
+Relancer `python setup/deploy.py` plus tard met à jour le même workflow et garde sa mémoire des offres déjà vues.
+
+Tu préfères tout faire à la main dans n8n ? Suis les étapes ci-dessous.
 
 ---
 
@@ -13,16 +53,19 @@ Il peut aussi **postuler à ta place** de deux façons, que tu actives quand tu 
 | Fichier | Rôle |
 |---|---|
 | `workflow/chasseur-opportunites.json` | le workflow à importer dans n8n |
+| `setup/deploy.py` | le déploiement en une commande |
+| `CLAUDE.md` | le mode d'emploi pour Claude Code |
 | `robot/` | le robot navigateur (facultatif, Docker) |
 | `LISEZ-MOI.md` | ce guide |
 
 ## Ce qu'il te faut
 
 - **n8n** : auto-hébergé ou n8n Cloud. Le robot (facultatif) demande un n8n auto-hébergé avec Docker.
-- Une **clé API DeepSeek** (payante, quelques dollars suffisent pour des semaines) : https://platform.deepseek.com/api_keys
-- Une **clé API Gemini**, gratuite, utilisée en secours si DeepSeek ne répond pas : https://aistudio.google.com/apikey
+- Une **clé API Claude** : https://platform.claude.com/settings/keys (elle commence par `sk-ant-`).
+  Avec le modèle par défaut (`claude-opus-5-5`), compte quelques dollars par jour. Avec `claude-haiku-5-5`, quelques centimes.
 - Un **compte email SMTP** pour envoyer les rapports et les candidatures. Gmail convient (voir l'étape 2).
 - Ton **CV en PDF** (en anglais, et en français si tu veux).
+- Facultatif : une **clé API Gemini** gratuite, utilisée en secours si Claude ne répond pas : https://aistudio.google.com/apikey
 
 ---
 
@@ -36,12 +79,12 @@ Il peut aussi **postuler à ta place** de deux façons, que tu actives quand tu 
 
 Dans **Credentials**, puis **Add credential** :
 
-**a) DeepSeek** : type **Header Auth**
-- Name : `Authorization`
-- Value : `Bearer ` suivi de ta clé DeepSeek (exemple : `Bearer sk-...`).
+**a) Claude** : type **Header Auth**
+- Name : `x-api-key`
+- Value : ta clé API Claude (`sk-ant-...`).
 
-**a bis) Google Gemini (PaLM) API** (secours)
-- Colle ta clé API Gemini et laisse le champ « Host » tel quel.
+**a bis) Google Gemini (PaLM) API** (facultatif, secours)
+- Colle ta clé API Gemini et laisse le champ « Host » tel quel. Mets ensuite `fallback_model: "gemini-3.5-flash-lite"` dans « Config & Profil ».
 
 **b) SMTP**
 - Avec Gmail :
@@ -54,10 +97,10 @@ Ensuite, ouvre chacun de ces nœuds et choisis l'identifiant correspondant :
 
 | Nœud | Identifiant |
 |---|---|
-| `DeepSeek · analyse + lettre` | DeepSeek (Header Auth) |
-| `Gemini · repli` | Gemini |
-| `DeepSeek · relecture` | DeepSeek (Header Auth) |
-| `Robot · remplir les formulaires` | DeepSeek (Header Auth), même si tu n'installes pas le robot |
+| `IA · analyse + lettre` | Claude (Header Auth) |
+| `IA · relecture` | Claude (Header Auth) |
+| `Robot · remplir les formulaires` | Claude (Header Auth), même si tu n'installes pas le robot |
+| `Gemini · repli` | Gemini (seulement si tu l'utilises) |
 | `Email · rapport` | SMTP |
 | `Auto · Email · candidature` | SMTP |
 | `Email · candidature` | SMTP |
@@ -106,7 +149,7 @@ L'agent enverra alors seul les candidatures par email qui remplissent toutes ces
 
 ## Le robot navigateur (facultatif)
 
-Le robot ouvre la page de l'offre, clique sur « Apply » et remplit le formulaire grâce à DeepSeek, à partir de ton profil. Il joint ton CV et ta lettre, puis envoie le formulaire. Une **capture d'écran** est jointe à ton rapport.
+Le robot ouvre la page de l'offre, clique sur « Apply » et remplit le formulaire grâce à Claude, à partir de ton profil. Il joint ton CV et ta lettre, puis envoie le formulaire. Une **capture d'écran** est jointe à ton rapport.
 
 **Il faut :** un serveur avec Docker, sur lequel ton n8n tourne aussi dans Docker. Prévois environ 1,2 Go de RAM libre pendant qu'il travaille.
 
@@ -161,7 +204,7 @@ Dans « Config & Profil » :
 | Problème | Solution |
 |---|---|
 | Je ne reçois aucun rapport | Vérifie l'identifiant SMTP, `email.from` et `email.digest_to`, puis regarde l'onglet **Executions** de n8n. Pense aussi aux spams. |
-| L'IA ne répond pas (erreur 401, 402, 429 ou 503) | 401 : clé DeepSeek mal saisie (n'oublie pas `Bearer `). 402 : solde DeepSeek épuisé, recharge-le. 429/503 : service saturé, Gemini prend le relais pour l'analyse ; la relecture, elle, n'a pas de secours et bloque les envois. |
+| L'IA ne répond pas (erreur 400, 401, 429 ou 529) | 401 : clé Claude mal saisie (nom de l'en-tête : `x-api-key`). 400 : lis le message, souvent un nom de modèle mal écrit dans « Config & Profil ». 429/529 : service saturé ou limite atteinte : l'analyse est réessayée au prochain passage (ou faite par Gemini si tu l'as configuré). La relecture n'a pas de secours et bloque les envois. Vérifie aussi ton crédit sur https://platform.claude.com. |
 | « Lien invalide » en cliquant sur Postuler | `approval_secret` est encore `CHANGE-MOI`, ou tu l'as changé après l'envoi du rapport. |
 | Le CV n'est pas joint | Ton lien de CV n'est pas un lien de téléchargement direct (voir l'étape 4). |
 | Peu d'offres dans le rapport | C'est normal : seules les offres déjà vues sont écartées, et les nouvelles arrivent au fil des jours. Baisse `ai.min_score_to_report` pour en voir plus. |
@@ -175,4 +218,4 @@ Bonne chasse ! 🚀
 
 - **Pièges anti-IA** : certaines annonces cachent des consignes pour les IA (« si vous êtes une IA, écrivez… », texte blanc sur blanc, mot-code à glisser dans la lettre). Une liste de pièges connus (`robot/traps.js`, aussi intégrée au workflow) bloque l'envoi automatique ; tu postules alors toi-même.
 - **Champs pièges** : le robot ignore les champs invisibles pour un humain (cachés, hors écran, transparents) et ne les remplit jamais.
-- **Agent de relecture** : avant tout envoi, une seconde IA (DeepSeek V4-Pro) relit la lettre et les réponses du robot. Au moindre doute (fait inventé, piège, mauvais destinataire), rien ne part.
+- **Agent de relecture** : avant tout envoi, un second appel à Claude, indépendant du premier, relit la lettre et les réponses du robot. Au moindre doute (fait inventé, piège, mauvais destinataire), rien ne part.

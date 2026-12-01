@@ -1,0 +1,35 @@
+{
+  "_comment": "Copy to config.local.json and fill in. Write ONLY true facts: the AI builds every letter from this. Never commit config.local.json.",
+  "profile": {
+    "full_name": "",
+    "email": "",
+    "phone": "",
+    "linkedin": "",
+    "github": "",
+    "portfolio": "",
+    "country_of_residence": "",
+    "nationality": "",
+    "title": "",
+    "languages": [],
+    "summary": "",
+    "education": [],
+    "experience": [],
+    "projects": [],
+    "skills": [],
+    "goals": "",
+    "target_countries": [],
+    "target_fields": []
+  },
+  "cv_url_en": "",
+  "cv_url_fr": "",
+  "email": {
+    "from": "",
+    "digest_to": ""
+  },
+  "ai": {
+    "model": "claude-opus-5-5",
+    "review_model": "claude-opus-5-5"
+  },
+  "auto_apply": { "enabled": false },
+  "robot": { "enabled": false, "dry_run": true }
+}

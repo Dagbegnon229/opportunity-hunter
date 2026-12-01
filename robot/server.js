@@ -1,14 +1,18 @@
-// Robot de candidature : ouvre une offre, trouve le formulaire, le fait remplir par Gemini
+// Robot de candidature : ouvre une offre, trouve le formulaire, le fait remplir par l'IA (Claude ou DeepSeek)
 // à partir du profil, joint le CV + la lettre, envoie, et renvoie une capture de la confirmation.
 // Accessible uniquement depuis le réseau Docker interne (appelé par n8n).
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import Anthropic from '@anthropic-ai/sdk';
 
 // Liste des pièges anti-IA connus (fichier partagé avec n8n)
 const { TRAPS, trapMatch, HONEYPOT_NAME } = new Function(
   fs.readFileSync(new URL('./traps.js', import.meta.url), 'utf8') + '\nreturn { TRAPS, trapMatch, HONEYPOT_NAME };')();
+// Appels IA partagés avec n8n (Claude / DeepSeek)
+const { isClaude, llmRequest, llmText, ANTHROPIC_FALLBACK_BETA } = new Function(
+  fs.readFileSync(new URL('./llm.js', import.meta.url), 'utf8') + '\nreturn { isClaude, llmRequest, llmText, ANTHROPIC_FALLBACK_BETA };')();
 
 const PORT = 3000;
 const CV_DIR = '/data/cv';
@@ -25,9 +29,10 @@ let busy = Promise.resolve();   // une candidature à la fois (mémoire du serve
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
-// ---------- IA : DeepSeek (modèles « deepseek-… ») ou Gemini ----------
+// ---------- IA : Claude (« claude-… »), DeepSeek (« deepseek-… ») ou Gemini ----------
 // Modèle principal, puis modèle de repli s'il est saturé (429/500/503 répétés)
 async function gemini(key, model, prompt, schema, fallback, effort) {
+  if (isClaude(model)) return claude(key, model, prompt, schema, effort);
   if (/^deepseek/.test(model)) return deepseek(key, model, prompt, schema, effort);
   try { return await geminiOnce(key, model, prompt, schema, fallback && fallback !== model ? 2 : 5); }
   catch (e) {
@@ -52,6 +57,19 @@ async function geminiOnce(key, model, prompt, schema, tries) {
     await sleep(5000 * (i + 1));
   }
   throw new Error('Gemini indisponible');
+}
+
+// Claude (SDK officiel Anthropic) : sortie structurée garantie par le schéma JSON.
+// Le SDK réessaie seul les erreurs passagères (429, 5xx, réseau). Refus ou réponse coupée => erreur : rien n'est envoyé.
+async function claude(key, model, prompt, schema, effort = 'medium') {
+  const client = new Anthropic({ apiKey: key, maxRetries: 4, timeout: 180000 });
+  const { body } = llmRequest(model, '', prompt, schema, effort);
+  const msg = body.fallbacks
+    ? await client.beta.messages.create({ ...body, betas: [ANTHROPIC_FALLBACK_BETA] })
+    : await client.messages.create(body);
+  const text = llmText(msg);
+  if (!text) throw new Error(`Claude : pas de réponse exploitable (${msg.stop_reason})`);
+  return JSON.parse(text);
 }
 
 // DeepSeek : API au format OpenAI, sortie JSON (le schéma est décrit dans la consigne)
@@ -509,8 +527,8 @@ http.createServer(async (req, res) => {
   const send = (code, obj) => { res.writeHead(code, { 'content-type': 'application/json' }); res.end(JSON.stringify(obj)); };
   if (req.method === 'GET' && req.url.startsWith('/health')) return send(200, { ok: true });
   if (req.method !== 'POST' || !req.url.startsWith('/apply')) return send(404, { error: 'not found' });
-  // clé de l'IA transmise par l'identifiant n8n : DeepSeek (en-tête Authorization) ou Gemini (x-goog-api-key)
-  const key = req.headers.authorization || new URL(req.url, 'http://x').searchParams.get('key') || req.headers['x-goog-api-key'];
+  // clé de l'IA transmise par l'identifiant n8n : Claude (x-api-key), DeepSeek (Authorization) ou Gemini (x-goog-api-key)
+  const key = req.headers['x-api-key'] || req.headers.authorization ||new URL(req.url, 'http://x').searchParams.get('key') || req.headers['x-goog-api-key'];
   let raw = ''; for await (const c of req) raw += c;
   let body; try { body = JSON.parse(raw); } catch { return send(400, { error: 'JSON invalide' }); }
   if (!body.opp?.auto_form) return send(200, { id: body.opp?.id, status: 'skipped' });
