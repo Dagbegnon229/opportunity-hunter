@@ -1,0 +1,20 @@
+# Robot de candidature : il rejoint le réseau Docker de n8n et n'est jamais exposé sur internet.
+# Indique le réseau de ton n8n dans un fichier .env :  N8N_NETWORK=n8n_default
+services:
+  robot:
+    build: .
+    container_name: robot-candidature   # n8n l'appelle sur http://robot-candidature:3000
+    restart: unless-stopped
+    mem_limit: 1200m
+    cpus: 1.5
+    shm_size: 256m
+    volumes:
+      - ./cv:/data/cv:ro                 # CV_EN.pdf (obligatoire), CV_FR.pdf (facultatif)
+    networks: [n8n_net]
+    logging:
+      options: { max-size: "5m", max-file: "2" }
+
+networks:
+  n8n_net:
+    external: true
+    name: ${N8N_NETWORK:-n8n_default}

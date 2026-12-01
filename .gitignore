@@ -1,0 +1,6 @@
+# Never commit personal data or secrets
+.env
+*.env.local
+robot/cv/*.pdf
+*.pdf
+node_modules/

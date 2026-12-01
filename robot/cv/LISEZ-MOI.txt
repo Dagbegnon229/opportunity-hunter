@@ -1,0 +1,3 @@
+Dépose ici ton CV en PDF :
+- CV_EN.pdf (obligatoire)
+- CV_FR.pdf (facultatif, utilisé pour les offres en français)

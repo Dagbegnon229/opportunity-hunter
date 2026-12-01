@@ -1,0 +1,10 @@
+{
+  "name": "robot-candidature",
+  "version": "1.0.0",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "dependencies": {
+    "playwright": "^1.56.0"
+  }
+}
